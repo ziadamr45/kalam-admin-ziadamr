@@ -318,7 +318,7 @@ async function finalizeAudioJob(job: AudioJob, chunks: ChunkRec[]): Promise<void
   const { articleId, jobId } = job;
   const article = await prisma.article.findUnique({
     where: { id: articleId },
-    select: { slug: true, audioPublicId: true, audioStatus: true, audioJobId: true, audioVoice: true },
+    select: { slug: true, shortCode: true, audioPublicId: true, audioStatus: true, audioJobId: true, audioVoice: true },
   });
   if (!article || article.audioStatus !== "PROCESSING" || article.audioJobId !== jobId) return;
   if (chunks.length === 0 || chunks.some((c) => !c.url)) {
