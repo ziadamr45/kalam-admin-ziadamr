@@ -175,6 +175,7 @@ export async function runAudioJobStep(job: AudioJob): Promise<boolean> {
       select: {
         id: true,
         slug: true,
+        shortCode: true,
         audioStatus: true,
         audioJobId: true,
         audioVoice: true,
