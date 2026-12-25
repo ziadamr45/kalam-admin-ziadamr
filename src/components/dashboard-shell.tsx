@@ -10,35 +10,51 @@ import { AdminNotificationBell, AdminUrgentBar } from "@/components/notification
 import { AdminBrandMark } from "@/components/admin-brand-mark";
 import { SOCIAL_LINKS } from "@/lib/constants/socials";
 
-/**
- * حالة فتح القائمة الجانبية — يقرأها أي مكوّن داخل الغلاف
- * (كشريط إجراءات محرر المقال) ليخفي نفسه حين ينزلق الدرج فوقه.
- */
 const SidebarOpenContext = createContext(false);
 export const useSidebarOpen = () => useContext(SidebarOpenContext);
 
-const NAV = [
-  { href: "/", label: "التحليلات الحية", icon: "chart" },
-  { href: "/analytics", label: "تحليلات الأداء", icon: "pulse" },
-  { href: "/system", label: "مرصد النظام الحي", icon: "monitor" },
-  { href: "/articles", label: "المقالات", icon: "doc" },
-  { href: "/sections", label: "الأقسام والتصنيفات", icon: "tag" },
-  { href: "/comments", label: "مركز التعليقات", icon: "chat" },
-  { href: "/users", label: "المستخدمون", icon: "users" },
-  { href: "/audit", label: "النشاط والشفافية", icon: "activity" },
-  { href: "/ledger", label: "السجل السيادي", icon: "ledger" },
-  { href: "/messages", label: "رسائل التواصل", icon: "mail" },
-  { href: "/proposals", label: "المقترحات الفكرية", icon: "star" },
-  { href: "/notifications", label: "مركز الإشعارات الجماهيرية", icon: "bell" },
-  { href: "/legal-pages", label: "الصفحات القانونية", icon: "scroll" },
-  { href: "/config", label: "استوديو التكوين السيادي", icon: "globe" },
-  { href: "/site-settings", label: "إعدادات الموقع", icon: "sliders" },
-  { href: "/checklist", label: "معايير النشر", icon: "check" },
-  { href: "/security", label: "الأمن والحماية", icon: "shield" },
+const NAV_GROUPS = [
+  {
+    label: "المؤشرات والتحليلات",
+    items: [
+      { href: "/", label: "التحليلات الحية", icon: "chart" },
+      { href: "/analytics", label: "تحليلات الأداء", icon: "pulse" },
+      { href: "/system", label: "مرصد النظام الحي", icon: "monitor" },
+    ],
+  },
+  {
+    label: "المحتوى والنشر",
+    items: [
+      { href: "/articles", label: "المقالات", icon: "doc" },
+      { href: "/sections", label: "الأقسام والتصنيفات", icon: "tag" },
+      { href: "/checklist", label: "معايير النشر", icon: "check" },
+      { href: "/legal-pages", label: "الصفحات القانونية", icon: "scroll" },
+    ],
+  },
+  {
+    label: "المجتمع والتواصل",
+    items: [
+      { href: "/comments", label: "مركز التعليقات", icon: "chat" },
+      { href: "/users", label: "المستخدمون", icon: "users" },
+      { href: "/messages", label: "رسائل التواصل", icon: "mail" },
+      { href: "/proposals", label: "المقترحات الفكرية", icon: "star" },
+      { href: "/notifications", label: "مركز الإشعارات الجماهيرية", icon: "bell" },
+    ],
+  },
+  {
+    label: "النظام والأمن",
+    items: [
+      { href: "/audit", label: "النشاط والشفافية", icon: "activity" },
+      { href: "/ledger", label: "السجل السيادي", icon: "ledger" },
+      { href: "/config", label: "استوديو التكوين السيادي", icon: "globe" },
+      { href: "/site-settings", label: "إعدادات الموقع", icon: "sliders" },
+      { href: "/security", label: "الأمن والحماية", icon: "shield" },
+    ],
+  },
 ] as const;
 
 function NavIcon({ name }: { name: string }) {
-  const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const common = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   switch (name) {
     case "chart":
       return <svg {...common}><path d="M3 3v18h18" /><path d="M7 15l4-6 4 3 5-8" /></svg>;
@@ -104,7 +120,6 @@ export function DashboardShell({
     <ToastProvider>
       <SidebarOpenContext.Provider value={sidebarOpen}>
       <div className="flex min-h-screen overflow-x-clip bg-steel-50">
-        {/* الشريط الجانبي الكحلي — أعلى طبقة على الإطلاق (z-[60]) ينزلق فوق كل عناصر الصفحة */}
         <aside
           className={`fixed inset-y-0 right-0 z-60 w-64 transform bg-steel-900 transition-transform duration-300 ease-fluid lg:static lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
@@ -113,7 +128,6 @@ export function DashboardShell({
           <div className="flex h-full flex-col">
             <div className="border-b border-steel-800 p-5">
               <div className="flex items-center gap-3">
-                {/* هوية اللوحة — شعار الكاف + ترس الإعدادات */}
                 <AdminBrandMark className="h-10 w-10 rounded-xl" />
                 <div>
                   <p className="text-sm font-bold text-white">لوحة التحكم</p>
@@ -122,44 +136,48 @@ export function DashboardShell({
               </div>
             </div>
 
-            <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-              {NAV.map((item) => {
-                const active =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all ${
-                      active
-                        ? "bg-copper-600/20 text-copper-400"
-                        : "text-steel-200 hover:bg-steel-800 hover:text-white"
-                    }`}
-                  >
-                    <NavIcon name={item.icon} />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            <nav className="flex-1 space-y-5 overflow-y-auto p-3">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <p className="mb-1.5 px-3 text-[10px] font-bold tracking-wide text-steel-400">
+                    {group.label}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const active =
+                        item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setSidebarOpen(false)}
+                          className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all ${
+                            active
+                              ? "bg-copper-600/20 text-copper-400"
+                              : "text-steel-200 hover:bg-steel-800 hover:text-white"
+                          }`}
+                        >
+                          <NavIcon name={item.icon} />
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </nav>
 
             <div className="border-t border-steel-800 p-4">
-              {/* كبسولات حالة الهاتف — كانت محشورة في الشريط العلوي الضيق،
-                  صارت داخل الدرج الجانبي على الهواتف (تختفي على سطح المكتب
-                  حيث تبقى في الشريط العلوي) */}
               <div className="mb-3 space-y-2 lg:hidden">
                 <span
-                  className="flex items-center gap-2 rounded-xl border border-success-400/30 bg-success-400/10 px-3 py-2.5 text-xs font-bold text-success-600"
+                  className="flex items-center gap-2 rounded-xl border border-success-400/30 bg-success-400/10 px-3 py-2.5 text-xs font-bold text-success-400"
                   title="جلسة JWT محصنة — HttpOnly + Secure + SameSite=Strict"
                 >
-                  <span className="h-2 w-2 rounded-full bg-success-500" />
+                  <span className="h-2 w-2 rounded-full bg-success-400" />
                   جلسة آمنة نشطة
                 </span>
                 <PushToggle />
               </div>
-              {/* الحسابات التقنية الرسمية — من المصدر الموحد للروابط
-                  (لفّ مرن + توزيع عادل كي لا تُقص الروابط على الحافة الشمالية في RTL) */}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-x-1 gap-y-1.5 px-2">
                 <a
                   href={SOCIAL_LINKS.github}
@@ -229,12 +247,9 @@ export function DashboardShell({
           />
         )}
 
-        {/* المحتوى */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* شريط الطوارئ السيادي — التنبيهات الإدارية الطارئة بالبرتقالي والأحمر */}
           <AdminUrgentBar />
           <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-steel-100 bg-white/90 px-3 backdrop-blur-sm sm:px-4 lg:px-8">
-            {/* يمين الشاشة: الهامبرغر (موبايل) + الهوية المختصرة (موبايل) + سطر الوضع (سطح المكتب) */}
             <div className="flex min-w-0 items-center gap-2">
               <button
                 onClick={() => setSidebarOpen(true)}
@@ -243,7 +258,6 @@ export function DashboardShell({
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
               </button>
-              {/* هوية اللوحة على الهاتف — الشريط يبقى صافيًا بلا حشر */}
               <div className="flex min-w-0 items-center gap-2 lg:hidden">
                 <AdminBrandMark className="h-7 w-7 rounded-lg" />
                 <span className="whitespace-nowrap text-sm font-bold text-steel-900">لوحة التحكم</span>
@@ -252,10 +266,7 @@ export function DashboardShell({
                 <span className="text-xs text-steel-400">الوضع: أمن مشدد — تحقق بخطوتين إلزامي</span>
               </div>
             </div>
-            {/* يسار الشاشة: التيرمينال + الجرس فقط على الهاتف — كبسولات الحالة
-                تنتقل إلى الدرج الجانبي بدل حشرها في الشريط الضيق */}
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              {/* فتح التيرمينال السيادي من الشريط العلوي أيضًا */}
               <button
                 onClick={toggleTerminal}
                 className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-mono text-xs font-bold transition-all sm:px-3 ${
@@ -269,9 +280,7 @@ export function DashboardShell({
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m4 17 6-6-6-6M12 19h8" /></svg>
                 <span className="hidden sm:inline">CLI</span>
               </button>
-              {/* مركز الإشعارات السيادية — جرس أحداث السيادة بعداد لحظي (SSE) */}
               <AdminNotificationBell />
-              {/* كبسولات الحالة — من الشاشات الكبيرة فما فوق حصرًا على الشريط */}
               <div className="hidden items-center gap-2 lg:flex">
                 <PushToggle />
                 <span
@@ -285,15 +294,12 @@ export function DashboardShell({
             </div>
           </header>
 
-          {/* حاوية بعرض أقصى — على شاشات الكمبيوتر الواسعة لا يتمدد المحتوى
-              حتى يفقد شكله، بل يبقى متمركزًا بمقاس مريح للعين على كل الأجهزة */}
           <main className="flex-1 p-3 sm:p-4 lg:p-8">
             <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
         </div>
       </div>
 
-      {/* التيرمينال السيادي — طبقة عليا فوق كل شيء (z-80) */}
       <SovereignTerminal open={terminalOpen} onToggle={toggleTerminal} />
       </SidebarOpenContext.Provider>
     </ToastProvider>
