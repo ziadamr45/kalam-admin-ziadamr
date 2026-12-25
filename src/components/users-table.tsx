@@ -11,7 +11,6 @@ import {
   type VerificationType,
 } from "@/lib/verification-meta";
 
-/* شارة الرتبة الفكرية — بألوان نسخة المنصة نفسها */
 const RANK_STYLE: Record<string, { color: string; soft: string }> = {
   "قارئ متأمل": { color: "#7C7468", soft: "rgba(124,116,104,0.14)" },
   "محاور واعد": { color: "#3C7A4E", soft: "rgba(60,122,78,0.14)" },
@@ -31,13 +30,11 @@ type UserRow = {
   intellectualRank: string;
   banned: boolean;
   banReason: string | null;
-  /* التوثيق الرسمي المستقل — إثبات هوية */
   role: string;
   isVerified: boolean;
   verifiedAt: string | null;
   verificationType: string | null;
   verificationLabel: string | null;
-  /* العضوية المميزة المستقلة — امتيازات وشارات */
   isVip: boolean;
   vipBadgeTitle: string | null;
   vipBadgeColor: string | null;
@@ -49,7 +46,6 @@ type UserRow = {
   createdAt: string;
 };
 
-/* الصلاحيات المعتمدة في الاستوديو — مفاتيحها تُقرأ في الخادم حصريًا */
 const PRIVILEGE_OPTIONS: { key: string; label: string; hint: string }[] = [
   { key: "unlimitedAiChat", label: "حصة ذكاء اصطناعي غير محدودة", hint: "نقاش غير محدود مع ذكاء «ناقش المقال» دون أي قيود" },
   { key: "bypassRateLimits", label: "تجاوز محددات المعدل", hint: "نشر فوري للتعليقات دون الخضوع لمحددات السرعة" },
@@ -86,14 +82,12 @@ const ROLE_LABELS: Record<string, string> = {
   USER: "مستخدم عادي",
 };
 
-/* أسباب الحذف السيادي المعتمدة — تطابق ثوابت الخادم في lib/hard-delete.ts */
 const HARD_DELETE_REASONS = [
   { value: "OFFICIAL_USER_REQUEST", label: "طلب رسمي من المستخدم عبر صفحة اتصل بنا" },
   { value: "SEVERE_DIALOGUE_VIOLATION", label: "مخالفة جسيمة لآداب الحوار والشريعة" },
   { value: "SECURITY_ABUSE", label: "إساءة وتعدٍّ أمني" },
 ] as const;
 
-/** ختم التوثيق المصغر — يظهر بجانب اسم الموثق في الجدول */
 function VerifiedDot({ color, title }: { color: string; title: string }) {
   return (
     <span title={`${title} — حساب موثّق`}>
@@ -112,13 +106,13 @@ const fmtDate = (iso: string) =>
 export function UsersTable({ users }: { users: UserRow[] }) {
   const router = useRouter();
   const { toast } = useToast();
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [banTarget, setBanTarget] = useState<UserRow | null>(null);
   const [unbanTarget, setUnbanTarget] = useState<UserRow | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<UserRow | null>(null);
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [vipTarget, setVipTarget] = useState<UserRow | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<UserRow | null>(null);
-  /* استوديو التوثيق الرسمي المستقل */
   const [verifTarget, setVerifTarget] = useState<UserRow | null>(null);
   const [verifType, setVerifType] = useState<VerificationType>("OFFICIAL_AUTHOR");
   const [verifLabel, setVerifLabel] = useState("");
@@ -129,12 +123,10 @@ export function UsersTable({ users }: { users: UserRow[] }) {
   const [reason, setReason] = useState("مخالفة أدب الحوار والقيم");
   const [busy, setBusy] = useState(false);
 
-  /* ==================== تعديل رصيد الأثر يدويًا ==================== */
   const [delta, setDelta] = useState("10");
   const [adjustReason, setAdjustReason] = useState("");
   const [adjustSign, setAdjustSign] = useState<1 | -1>(1);
 
-  /* ==================== استوديو الحسابات المميزة (VIP Studio) ==================== */
   const [vipRole, setVipRole] = useState("USER");
   const [vipBadgeTitle, setVipBadgeTitle] = useState("");
   const [vipBadgeColor, setVipBadgeColor] = useState("#D97706");
@@ -145,7 +137,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
   const [revokeReason, setRevokeReason] = useState("");
   const [revokeResetRole, setRevokeResetRole] = useState(true);
 
-  /* ==================== الحذف السيادي الشامل (محو برمجي كامل) ==================== */
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
   const [deleteReasonCode, setDeleteReasonCode] = useState<string>("");
   const [deleteDetails, setDeleteDetails] = useState("");
@@ -155,6 +146,7 @@ export function UsersTable({ users }: { users: UserRow[] }) {
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const openDeleteStudio = (u: UserRow) => {
+    setOpenMenuId(null);
     setDeleteTarget(u);
     setDeleteReasonCode("");
     setDeleteDetails("");
@@ -190,7 +182,7 @@ export function UsersTable({ users }: { users: UserRow[] }) {
       return;
     }
     if (deleteDetails.trim().length < 5) {
-      toast("تدوّن تفصيل السبب بدقة — نص المخالفة أو نص الطلب (5 أحرف فأكثر)", "error");
+      toast("دوّن تفصيل السبب بدقة — نص المخالفة أو نص الطلب (5 أحرف فأكثر)", "error");
       return;
     }
     if (!deleteEvidenceUrl) {
@@ -216,7 +208,7 @@ export function UsersTable({ users }: { users: UserRow[] }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) {
-        toast(`مُحي الحساب وكل بياناته نهائيًا — قيد التدقيق رقم ${data.auditId?.slice(-6,).toUpperCase()}`);
+        toast(`مُحي الحساب وكل بياناته نهائيًا — قيد التدقيق رقم ${data.auditId?.slice(-6).toUpperCase()}`);
         setDeleteTarget(null);
         router.refresh();
       } else {
@@ -227,8 +219,8 @@ export function UsersTable({ users }: { users: UserRow[] }) {
     }
   };
 
-  /* فتح الاستوديو — تعبئة مسبقة من الحالة الحالية للتحديث أو المنح الأول */
   const openVipStudio = (u: UserRow) => {
+    setOpenMenuId(null);
     setVipTarget(u);
     setVipRole(u.role === "OWNER" ? "ADMIN" : u.role || "USER");
     setVipBadgeTitle(u.vipBadgeTitle ?? "");
@@ -238,8 +230,8 @@ export function UsersTable({ users }: { users: UserRow[] }) {
     setVipPoints("");
   };
 
-  /* فتح استوديو التوثيق الرسمي — إثبات هوية فقط */
   const openVerifStudio = (u: UserRow) => {
+    setOpenMenuId(null);
     setVerifTarget(u);
     setVerifType(
       u.verificationType && VERIFICATION_TYPES.includes(u.verificationType as VerificationType)
@@ -482,6 +474,125 @@ export function UsersTable({ users }: { users: UserRow[] }) {
     }
   };
 
+  const renderUserActionsMenu = (u: UserRow, hasCustomIdentity: boolean) => (
+    <div className="relative inline-flex items-center gap-1.5">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          setOpenMenuId(null);
+          setAdjustTarget(u);
+          setAdjustSign(1);
+        }}
+      >
+        تعديل الرصيد
+      </Button>
+      <button
+        type="button"
+        onClick={() => setOpenMenuId((cur) => (cur === u.id ? null : u.id))}
+        className="rounded-lg border border-steel-200 px-2.5 py-1.5 text-xs font-bold text-steel-600 transition-colors hover:bg-steel-100"
+        aria-expanded={openMenuId === u.id}
+        aria-label="المزيد من الإجراءات"
+      >
+        المزيد ▾
+      </button>
+      {openMenuId === u.id && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpenMenuId(null)} />
+          <div className="absolute left-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-xl border border-steel-200 bg-white p-1.5 shadow-xl">
+            {u.role !== "OWNER" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openVerifStudio(u)}
+                  className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-steel-700 hover:bg-steel-50"
+                >
+                  {u.isVerified ? "تعديل التوثيق" : "توثيق الحساب"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openVipStudio(u)}
+                  className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-steel-700 hover:bg-steel-50"
+                >
+                  {u.isVip ? "تعديل VIP" : "عضوية VIP"}
+                </button>
+                {u.isVerified && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      setUnverifTarget(u);
+                    }}
+                    className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-warn-600 hover:bg-warn-50"
+                  >
+                    سحب التوثيق
+                  </button>
+                )}
+                {u.isVip && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      setRevokeTarget(u);
+                    }}
+                    className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-warn-600 hover:bg-warn-50"
+                  >
+                    سحب VIP
+                  </button>
+                )}
+              </>
+            )}
+            {hasCustomIdentity && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setResetTarget(u);
+                }}
+                className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-steel-700 hover:bg-steel-50"
+              >
+                تصفير الهوية
+              </button>
+            )}
+            <div className="my-1 border-t border-steel-100" />
+            {u.banned ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setUnbanTarget(u);
+                }}
+                className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-success-600 hover:bg-success-50"
+              >
+                رفع الحظر
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setBanTarget(u);
+                }}
+                className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-danger-600 hover:bg-danger-50"
+              >
+                حظر
+              </button>
+            )}
+            {u.role !== "OWNER" && (
+              <button
+                type="button"
+                onClick={() => openDeleteStudio(u)}
+                className="flex w-full rounded-lg px-3 py-2 text-right text-xs font-semibold text-danger-600 hover:bg-danger-50"
+              >
+                حذف نهائي
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -491,8 +602,87 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </p>
       </div>
 
-      <Card className="overflow-x-auto">
-        <table className="admin-table min-w-[980px]">
+      {/* عرض البطاقات للهواتف والتابلت الرأسي */}
+      <div className="space-y-3 md:hidden">
+        {users.length === 0 ? (
+          <Card className="py-12 text-center text-sm text-steel-400">لا مستخدمين بعد</Card>
+        ) : (
+          users.map((u) => {
+            const rank = RANK_STYLE[u.intellectualRank] ?? RANK_STYLE["قارئ متأمل"];
+            const hasCustomIdentity = Boolean(u.customName || u.customImage);
+            return (
+              <Card key={u.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {u.customImage || u.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={u.customImage || u.image || ""}
+                        alt=""
+                        className="h-10 w-10 shrink-0 rounded-full"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-steel-100 text-xs font-bold text-steel-600">
+                        {u.name.charAt(0)}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-bold text-steel-900">
+                          {u.customName || u.name}
+                        </span>
+                        {u.isVerified && (
+                          <VerifiedDot
+                            color={verificationSealColor(u.verificationType)}
+                            title={verificationSealLabel(u.verificationType, u.verificationLabel)}
+                          />
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-steel-400" dir="ltr">
+                        {u.email}
+                      </p>
+                    </div>
+                  </div>
+                  {u.banned ? <Badge tone="danger">محظور</Badge> : <Badge tone="success">نشط</Badge>}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-steel-900 tabular-nums">{fmt(u.impactScore)} نقطة</span>
+                  <span
+                    className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    style={{ background: rank.soft, color: rank.color }}
+                  >
+                    {u.intellectualRank}
+                  </span>
+                  {u.isVip && u.vipBadgeTitle && (
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      style={{
+                        background: `${u.vipBadgeColor || "#7C3AED"}1f`,
+                        color: u.vipBadgeColor || "#7C3AED",
+                      }}
+                    >
+                      {u.vipBadgeTitle}
+                    </span>
+                  )}
+                  <span className="text-steel-400">• {fmt(u.commentsCount)} تعليق</span>
+                  <span className="text-steel-400">• {fmt(u.savedCount)} محفوظ</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-steel-100 pt-3">
+                  <span className="text-[11px] text-steel-400">{fmtDate(u.createdAt)}</span>
+                  {renderUserActionsMenu(u, hasCustomIdentity)}
+                </div>
+              </Card>
+            );
+          })
+        )}
+      </div>
+
+      {/* عرض الجدول للتابلت الأفقي والحاسوب */}
+      <Card className="hidden overflow-x-auto md:block">
+        <table className="admin-table min-w-[920px]">
           <thead>
             <tr>
               <th>المستخدم</th>
@@ -519,7 +709,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
                 const hasCustomIdentity = Boolean(u.customName || u.customImage);
                 return (
                   <tr key={u.id}>
-                    {/* هوية Google الأصلية للتوثيق */}
                     <td>
                       <div className="flex items-center gap-2.5">
                         {u.image ? (
@@ -552,7 +741,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
                         </div>
                       </div>
                     </td>
-                    {/* الهوية المعروضة للقراء */}
                     <td>
                       {hasCustomIdentity ? (
                         <div className="flex items-center gap-2.5">
@@ -576,7 +764,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
                       )}
                     </td>
                     <td className="text-xs text-steel-500" dir="ltr">{u.email}</td>
-                    {/* رصيد الأثر والرتبة */}
                     <td>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-steel-900 tabular-nums">{fmt(u.impactScore)}</span>
@@ -614,53 +801,8 @@ export function UsersTable({ users }: { users: UserRow[] }) {
                         )}
                       </div>
                     </td>
-                    <td className="text-xs text-steel-400">{fmtDate(u.createdAt)}</td>
-                    <td>
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button size="sm" variant="outline" onClick={() => { setAdjustTarget(u); setAdjustSign(1); }}>
-                          تعديل الرصيد
-                        </Button>
-                        {u.role !== "OWNER" && (
-                          <>
-                            <Button size="sm" variant={u.isVerified ? "ghost" : "primary"} onClick={() => openVerifStudio(u)}>
-                              {u.isVerified ? "تعديل التوثيق" : "توثيق الحساب"}
-                            </Button>
-                            <Button size="sm" variant={u.isVip ? "ghost" : "primary"} onClick={() => openVipStudio(u)}>
-                              {u.isVip ? "تعديل VIP" : "عضوية VIP"}
-                            </Button>
-                            {u.isVerified && (
-                              <Button size="sm" variant="ghost" onClick={() => setUnverifTarget(u)}>
-                                سحب التوثيق
-                              </Button>
-                            )}
-                            {u.isVip && (
-                              <Button size="sm" variant="ghost" onClick={() => setRevokeTarget(u)}>
-                                سحب VIP
-                              </Button>
-                            )}
-                          </>
-                        )}
-                        {hasCustomIdentity && (
-                          <Button size="sm" variant="ghost" onClick={() => setResetTarget(u)}>
-                            تصفير الهوية
-                          </Button>
-                        )}
-                        {u.banned ? (
-                          <Button size="sm" variant="outline" onClick={() => setUnbanTarget(u)}>
-                            رفع الحظر
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="danger" onClick={() => setBanTarget(u)}>
-                            حظر
-                          </Button>
-                        )}
-                        {u.role !== "OWNER" && (
-                          <Button size="sm" variant="ghost" onClick={() => openDeleteStudio(u)}>
-                            حذف نهائي
-                          </Button>
-                        )}
-                      </div>
-                    </td>
+                    <td className="text-xs whitespace-nowrap text-steel-400">{fmtDate(u.createdAt)}</td>
+                    <td className="whitespace-nowrap">{renderUserActionsMenu(u, hasCustomIdentity)}</td>
                   </tr>
                 );
               })
@@ -695,7 +837,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* منح/خصم نقاط الأثر يدويًا مع السبب */}
       <Modal open={Boolean(adjustTarget)} onClose={() => setAdjustTarget(null)} title="تعديل رصيد الأثر يدويًا">
         <p className="text-sm leading-7 text-steel-600">
           <strong>{adjustTarget?.customName || adjustTarget?.name}</strong> — رصيده الحالي{" "}
@@ -747,7 +888,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* تصفير الهوية المخصصة عند أي انتهاك للآداب */}
       <Modal open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title="تصفير الهوية المخصصة">
         <p className="text-sm leading-7 text-steel-600">
           سيُحذف الاسم المعروض والصورة المخصصة والنبذة الخاصة بـ{" "}
@@ -762,14 +902,12 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* ==================== استوديو العضوية المميزة (VIP & Privileges Studio) ==================== */}
       <Modal
         open={Boolean(vipTarget)}
         onClose={() => setVipTarget(null)}
         title={`استوديو العضوية المميزة — ${vipTarget?.customName || vipTarget?.name || ""}`}
       >
-        <div className="max-h-[70vh] space-y-5 overflow-y-auto pl-1">
-          {/* حالة التوثيق الرسمي المستقل — معلومة فقط لا تُعدل من هنا */}
+        <div className="max-h-[78dvh] space-y-5 overflow-y-auto pl-1">
           <div className="rounded-xl border border-steel-100 bg-steel-50 px-3.5 py-2.5 text-[11px] leading-5 text-steel-500">
             حالة التوثيق الرسمي: {vipTarget?.isVerified ? (
               <strong className="text-steel-700">
@@ -781,7 +919,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             {" "}— هذه الشارة والصلاحيات هنا مستقلة تمامًا عن علامة التوثيق.
           </div>
 
-          {/* مفتاح العضوية */}
           <div className="flex items-center justify-between rounded-xl border border-steel-100 p-3">
             <div>
               <p className="text-xs font-bold text-steel-800">تفعيل عضوية مميزة VIP</p>
@@ -791,7 +928,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
               {vipTarget?.isVip ? "عضوية فعالة" : "بلا عضوية"}
             </span>
           </div>
-          {/* الرتبة الوظيفية */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               الرتبة الوظيفية (Account Role)
@@ -811,7 +947,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </p>
           </div>
 
-          {/* مسمى الشارة */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               مسمى كبسولة العضوية <span className="text-danger-600">*</span>
@@ -828,7 +963,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </p>
           </div>
 
-          {/* منتقي اللون */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               لون الشارة <span className="text-danger-600">*</span>
@@ -864,7 +998,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </div>
           </div>
 
-          {/* سبب التمييز — إلزامي */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               سبب منح التمييز <span className="text-danger-600">*</span>
@@ -878,7 +1011,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             />
           </div>
 
-          {/* حزم الصلاحيات */}
           <div>
             <label className="mb-2 block text-xs font-bold text-steel-700">
               حزم الصلاحيات والمزايا (Privilege Checkpoints)
@@ -904,7 +1036,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </div>
           </div>
 
-          {/* الرصيد الترحيبي */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               رصيد أثر ترحيبي فوري (اختياري)
@@ -929,7 +1060,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* سحب العضوية المميزة فقط — سبب إلزامي يُرسل للمستخدم */}
       <Modal open={Boolean(revokeTarget)} onClose={() => setRevokeTarget(null)} title="سحب العضوية المميزة VIP">
         <p className="text-sm leading-7 text-steel-600">
           ستُنزع الكبسولة «<strong>{revokeTarget?.vipBadgeTitle}</strong>» وكل الصلاحيات الممنوحة من{" "}
@@ -962,20 +1092,18 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* ==================== استوديو التوثيق الرسمي — إثبات هوية فقط ==================== */}
       <Modal
         open={Boolean(verifTarget)}
         onClose={() => setVerifTarget(null)}
         title={`استوديو التوثيق الرسمي — ${verifTarget?.customName || verifTarget?.name || ""}`}
       >
-        <div className="max-h-[70vh] space-y-5 overflow-y-auto pl-1">
+        <div className="max-h-[78dvh] space-y-5 overflow-y-auto pl-1">
           <div className="rounded-xl border border-steel-100 bg-steel-50 px-3.5 py-2.5 text-[11px] leading-5 text-steel-500">
             التوثيق = إثبات هوية فقط: علامة صح بجانب الاسم بألوان التصنيف، أولوية في النقاشات،
             إعفاء من فترات التهدئة، وبطاقة فكرية موسعة — <strong className="text-steel-700">بلا أي صلاحيات إضافية</strong>.
             العضوية المميزة VIP تُدار من استوديو مستقل تمامًا.
           </div>
 
-          {/* مفتاح التوثيق */}
           <div className="flex items-center justify-between rounded-xl border border-steel-100 p-3">
             <div>
               <p className="text-xs font-bold text-steel-800">توثيق الحساب (علامة الصح)</p>
@@ -986,7 +1114,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </span>
           </div>
 
-          {/* تصنيف التوثيق */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               نوع التوثيق <span className="text-danger-600">*</span>
@@ -1018,7 +1145,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </div>
           </div>
 
-          {/* مسمى عرض اختياري */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               مسمى بجانب الختم (اختياري)
@@ -1032,7 +1158,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             />
           </div>
 
-          {/* سبب إداري اختياري يُوثق في السجل */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               سبب إداري (يُوثق في السجل ويظهر في إشعار المستخدم)
@@ -1055,7 +1180,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* سحب التوثيق الرسمي فقط — العضوية المميزة لا تُمس */}
       <Modal open={Boolean(unverifTarget)} onClose={() => setUnverifTarget(null)} title="سحب علامة التوثيق الرسمية">
         <p className="text-sm leading-7 text-steel-600">
           ستُنزع علامة التوثيق الرسمية («
@@ -1078,13 +1202,12 @@ export function UsersTable({ users }: { users: UserRow[] }) {
         </div>
       </Modal>
 
-      {/* ==================== الحذف السيادي الشامل — نافذة التأكيد الثلاثية ==================== */}
       <Modal
         open={Boolean(deleteTarget)}
         onClose={() => !deleteBusy && setDeleteTarget(null)}
         title="المحو السيادي النهائي للحساب"
       >
-        <div className="max-h-[70vh] space-y-4 overflow-y-auto pl-1">
+        <div className="max-h-[78dvh] space-y-4 overflow-y-auto pl-1">
           <div className="rounded-xl border border-danger-200 bg-danger-50 p-3.5">
             <p className="text-xs leading-6 text-danger-800">
               <strong className="text-danger-900">تحذير نهائي لا رجعة فيه:</strong> سيُمحى حساب{" "}
@@ -1097,7 +1220,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </p>
           </div>
 
-          {/* السبب الرسمي — قائمة إلزامية */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               السبب الرسمي للمحو <span className="text-danger-600">*</span>
@@ -1115,7 +1237,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             </select>
           </div>
 
-          {/* تفصيل السبب — إلزامي */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               تفصيل السبب <span className="text-danger-600">*</span>
@@ -1129,7 +1250,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             />
           </div>
 
-          {/* الدليل المصور — إلزامي */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               لقطة شاشة دليلية (طلب المستخدم أو إثبات المخالفة) <span className="text-danger-600">*</span>
@@ -1168,7 +1288,6 @@ export function UsersTable({ users }: { users: UserRow[] }) {
             )}
           </div>
 
-          {/* كلمة التأكيد النهائي */}
           <div>
             <label className="mb-1.5 block text-xs font-bold text-steel-700">
               اكتب كلمة «حذف» للتأكيد النهائي <span className="text-danger-600">*</span>
