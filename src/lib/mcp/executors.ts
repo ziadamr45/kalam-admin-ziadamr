@@ -114,8 +114,13 @@ async function resolveSectionId(sectionSlug?: string): Promise<string | undefine
 }
 
 async function revalidateArticlePaths(slug: string, sectionSlug?: string | null) {
+  /* كود المسار القصير يُقرأ من المقال نفسه حتى تُبطل /a/<code> مع السلَج معًا */
+  const shortCode = await prisma.article
+    .findUnique({ where: { slug }, select: { shortCode: true } })
+    .then((row) => row?.shortCode ?? null)
+    .catch(() => null);
   await revalidatePublicPaths(
-    articleRevalidatePaths({ slug, sectionSlug: sectionSlug ?? null }),
+    articleRevalidatePaths({ slug, sectionSlug: sectionSlug ?? null, shortCode }),
     slug,
   );
 }
@@ -4487,7 +4492,11 @@ async function generateArticleCover(args: McpArgs, meta: McpRequestMeta) {
         select: { slug: true },
       });
       await revalidatePublicPaths(
-        articleRevalidatePaths({ slug: article.slug, sectionSlug: section?.slug ?? null }),
+        articleRevalidatePaths({
+          slug: article.slug,
+          sectionSlug: section?.slug ?? null,
+          shortCode: article.shortCode ?? null,
+        }),
         article.slug,
       );
     } catch {

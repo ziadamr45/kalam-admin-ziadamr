@@ -37,8 +37,11 @@ export async function revalidatePublicPaths(
 export function articleRevalidatePaths(opts: {
   slug: string;
   sectionSlug?: string | null;
+  /** كود المسار القصير — يُبطل صفحة /a/<code> مع السلَج حتى يظهر التعديل فورًا على اللينك القصير */
+  shortCode?: string | null;
 }): string[] {
   const paths = ["/", `/article/${opts.slug}`];
+  if (opts.shortCode) paths.push(`/a/${opts.shortCode}`);
   if (opts.sectionSlug) paths.push(`/section/${opts.sectionSlug}`);
   return paths;
 }

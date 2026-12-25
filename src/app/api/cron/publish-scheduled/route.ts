@@ -56,7 +56,11 @@ export async function GET(request: Request) {
         : null;
 
       await revalidatePublicPaths(
-        articleRevalidatePaths({ slug: article.slug, sectionSlug: section?.slug ?? null }),
+        articleRevalidatePaths({
+          slug: article.slug,
+          sectionSlug: section?.slug ?? null,
+          shortCode: article.shortCode ?? null,
+        }),
         article.slug,
       );
     }
