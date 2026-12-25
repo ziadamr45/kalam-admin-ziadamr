@@ -3,21 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { pushAdmins, pushUsers } from "@/lib/push";
 import type { NotificationChannel, NotificationType } from "@prisma/client";
 
-/**
- * المرسل المركزي الموحد لمنظومة الإشعارات السيادية (Central Notification Service).
- * كل إشعار في المنظومة الرقمية بالكامل — المنصة العامة ولوحة الأدمن — يمر من هنا وحده:
- *
- *   1) إنشاء السجل الموحد في جدول Notification (جرس داخل الموقع).
- *   2) بث ويب فوري عبر الاشتراكات المسجلة (Web Push).
- *   3) بريد إلكتروني معاملاتي عبر Gmail SMTP (Nodemailer) بقالب خفيف
- *      متعدد الأجزاء (HTML + Plain Text) لتفادي فلاتر السبام.
- *   4) رنين هواتف الإدارة لأحداث السيادة الإدارية.
- */
-
 export const OWNER_EMAIL = "ziad90216@gmail.com";
 export const PLATFORM_EMAIL = "kalamlaholazma@gmail.com";
 
-export type DispatchChannels = "IN_APP" | "WEB_PUSH" | "EMAIL" | "ALL";
+export type DispatchChannels = "IN_APP" | "WEB_PUSH" | "IN_APP_AND_PUSH" | "EMAIL" | "ALL";
 
 export type DispatchInput = {
   userId: string;
@@ -152,10 +141,6 @@ function emailThemeFor(type?: string): {
   };
 }
 
-/**
- * قالب البريد المعاملاتي الموحد — خفيف جدًا (~3KB)، متوافق مع كل عملاء البريد،
- * بهوية «كلام له لازمة» الورقية الدافئة مع تثبيت RTL على كل عنصر داخلي.
- */
 export function notificationEmailHtml(
   title: string,
   message: string,
@@ -213,7 +198,7 @@ export function notificationEmailHtml(
   </tr>
   <tr>
     <td dir="rtl" align="right" style="padding:15px 24px;background:#FAF6EE;border-top:1px solid #E7DEC9;color:#6B5F4D;font-size:11.5px;line-height:1.85;direction:rtl;text-align:right;">
-      تصلك هذه الرسالة من منصة <a href="${siteUrl}" style="color:#A16A1F;text-decoration:none;font-weight:700;">كلام له لازمة</a> لتنبيهك بشأن حسابك. رسائل الأمان إلزامية لحماية الحساب، ويمكنك ضبط بقية التفضيلات من <a href="${siteUrl}/profile" style="color:#A16A1F;text-decoration:none;">ملفك الشخصي</a>.
+      تصلك هذه الرسالة من منصة <a href="${siteUrl}" style="color:#A16A1F;text-decoration:none;font-weight:700;">كلام له لازمة</a> لتنبيهك بشأن حسابك. رسائل الأمان إلزامية لحماية الحساب، ويمكنك ضبط بقية التفضيلات من <a href="${siteUrl}/profile?tab=settings" style="color:#A16A1F;text-decoration:none;">ملفك الشخصي</a>.
     </td>
   </tr>
 </table>
@@ -296,11 +281,15 @@ export async function sendRawEmail(input: {
     });
     const plainText =
       input.text ?? (input.html ? stripHtmlToText(input.html) : undefined);
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kalam-ziadamr.vercel.app";
     const info = await transporter.sendMail({
       from: input.from ?? from,
       to: Array.isArray(input.to) ? input.to.join(", ") : input.to,
       subject: input.subject,
       replyTo: input.replyTo ?? user,
+      headers: {
+        "List-Unsubscribe": `<${siteUrl}/profile?tab=settings>`,
+      },
       ...(input.html ? { html: input.html } : {}),
       ...(plainText ? { text: plainText } : {}),
     });
@@ -331,7 +320,7 @@ async function sendEmail(input: {
   const res = await sendRawEmail({
     to: input.to,
     subject: input.title,
-    text: `${input.title}\n\n${input.message}${linkLine}\n\n—\nكلام له لازمة`,
+    text: `${input.title}\n\n${input.message}${linkLine}\n\nكلام له لازمة`,
     html: input.html ?? notificationEmailHtml(input.title, input.message, input.link, input.type),
   });
   return res.ok;
@@ -360,16 +349,16 @@ export async function dispatchNotification(input: DispatchInput): Promise<Dispat
   const prefs = await loadPrefs(input.userId);
   if (prefs.banned) return result;
 
-  const wantInApp = channels === "ALL" || channels === "IN_APP";
-  const wantPush = channels === "ALL" || channels === "WEB_PUSH";
+  const wantInApp = channels === "ALL" || channels === "IN_APP" || channels === "IN_APP_AND_PUSH";
+  const wantPush = channels === "ALL" || channels === "WEB_PUSH" || channels === "IN_APP_AND_PUSH";
   const wantEmail = channels === "ALL" || channels === "EMAIL";
+  const dbChannel = (channels === "IN_APP_AND_PUSH" ? "WEB_PUSH" : channels) as NotificationChannel;
 
   const suppressImpact = !input.forceInApp && IMPACT_PREF_TYPES.has(input.type) && !prefs.impactAndReplies;
   const suppressArticlePush = ARTICLE_PUSH_TYPES.has(input.type) && !prefs.pushNewArticles;
 
   const link = input.link ?? null;
 
-  /* 1) السجل الموحد — جرس داخل الموقع */
   if (wantInApp && !suppressImpact) {
     try {
       await prisma.notification.create({
@@ -380,16 +369,15 @@ export async function dispatchNotification(input: DispatchInput): Promise<Dispat
           message: input.message,
           link,
           metadata: (input.metadata ?? undefined) as never,
-          channel: channels as NotificationChannel,
+          channel: dbChannel,
         },
       });
       result.inApp = true;
     } catch {
-      /* منع الانهيار — بقية القنوات تُكمل */
+      /* منع الانهيار */
     }
   }
 
-  /* 2) بث الويب الفوري */
   if (wantPush && !suppressImpact && !suppressArticlePush) {
     try {
       const sent = await pushUsers(
@@ -407,7 +395,6 @@ export async function dispatchNotification(input: DispatchInput): Promise<Dispat
     }
   }
 
-  /* 3) البريد المعاملاتي عبر Gmail SMTP (معزول كليًا عن الجرس والـ Push) */
   if (wantEmail && (input.forceEmail || !suppressImpact) && prefs.email) {
     result.emailSent = await sendEmail({
       to: prefs.email,
@@ -419,7 +406,6 @@ export async function dispatchNotification(input: DispatchInput): Promise<Dispat
     });
   }
 
-  /* 4) رنين هواتف الإدارة لأحداث السيادة */
   if (input.adminDevicePush) {
     try {
       await pushAdmins({
@@ -466,9 +452,10 @@ export async function dispatchBroadcast(input: {
   metadata?: Record<string, unknown> | null;
 }): Promise<{ inApp: number; pushSent: number }> {
   const channels: DispatchChannels = input.channels ?? "ALL";
-  const wantInApp = channels === "ALL" || channels === "IN_APP";
-  const wantPush = channels === "ALL" || channels === "WEB_PUSH";
-  const suppressArticlePush = ARTICLE_PUSH_TYPES.has(input.type);
+  const wantInApp = channels === "ALL" || channels === "IN_APP" || channels === "IN_APP_AND_PUSH";
+  const wantPush = channels === "ALL" || channels === "WEB_PUSH" || channels === "IN_APP_AND_PUSH";
+  const dbChannel = (channels === "IN_APP_AND_PUSH" ? "WEB_PUSH" : channels) as NotificationChannel;
+  const isArticleOrBroadcast = ARTICLE_PUSH_TYPES.has(input.type);
 
   try {
     const users = await prisma.user.findMany({
@@ -483,8 +470,8 @@ export async function dispatchBroadcast(input: {
     const pushUserIds: string[] = [];
     for (const u of users) {
       const raw = (u.notificationPrefs ?? null) as { pushNewArticles?: boolean } | null;
-      const allowsPush = suppressArticlePush ? raw?.pushNewArticles !== false : true;
-      if (wantPush && !suppressArticlePush && allowsPush) pushUserIds.push(u.id);
+      const allowsPush = isArticleOrBroadcast ? raw?.pushNewArticles !== false : true;
+      if (wantPush && allowsPush) pushUserIds.push(u.id);
     }
 
     let inApp = 0;
@@ -497,14 +484,14 @@ export async function dispatchBroadcast(input: {
           message: input.message,
           link: input.link ?? null,
           metadata: (input.metadata ?? undefined) as never,
-          channel: channels as NotificationChannel,
+          channel: dbChannel,
         })),
       });
       inApp = users.length;
     }
 
     let pushSent = 0;
-    if (wantPush && !suppressArticlePush && pushUserIds.length > 0) {
+    if (wantPush && pushUserIds.length > 0) {
       pushSent = await pushUsers(
         {
           title: input.title.slice(0, 120),

@@ -8,13 +8,6 @@ import { articleRevalidatePaths, revalidatePublicPaths } from "@/lib/revalidate"
 
 type Params = { params: Promise<{ id: string }> };
 
-/**
- * مركز إدارة التعليقات:
- * PATCH — اعتماد/رفض/تعديل تعليق + تمييز/إلغاء تمييز «تعليق ملهم»
- *         (معاملة ذرّية: +10 عند التمييز و-10 عكسية عند إلغائه — السبب إلزامي موثق)
- * DELETE — حذف نهائي
- * POST — حظر المستخدم المخالف نهائيًا (عبر body بـ ?action=ban-user)
- */
 export async function PATCH(request: Request, { params }: Params) {
   const guard = await requireSession(request);
   if (isRejected(guard)) return guard;
@@ -36,9 +29,6 @@ export async function PATCH(request: Request, { params }: Params) {
       data.editedByAdmin = true;
     }
 
-    /* ============ تمييز/إلغاء تمييز «تعليق ملهم» — سيادة الأدمن ============
-       السبب إلزامي في الاتجاهين (5 أحرف فأكثر) ويُوثَّق في سجل أثر القارئ
-       وفي إشعاره وفي تدقيق اللوحة — لا تمييز صامت ولا خصم صامت. */
     if (typeof body.isInspiring === "boolean") {
       const reason = (body.reason ?? "").trim();
       if (reason.length < 5) {
@@ -61,13 +51,11 @@ export async function PATCH(request: Request, { params }: Params) {
         return NextResponse.json({ error: result.error }, { status: result.status });
       }
 
-      /* الإشعار مرّ عبر المرسل المركزي داخل setCommentFeatured — يبقى جلب التعليق لتحديث الصفحة والتوثيق */
       const comment = await prisma.comment.findUnique({
         where: { id },
         select: { userId: true, article: { select: { slug: true, title: true } } },
       });
       if (comment) {
-        /* تحديث صفحة المقال على المنصة فورًا (التثبيت أعلى الحوار) */
         await revalidatePublicPaths(
           articleRevalidatePaths({ slug: comment.article.slug, sectionSlug: null }),
         ).catch(() => {});
@@ -111,7 +99,6 @@ export async function PATCH(request: Request, { params }: Params) {
       });
     }
 
-    /* حالة التعليق قبل التغيير — لالتقاط انتقال «بانتظار المراجعة → معتمد» تحديدًا */
     const before = await prisma.comment.findUnique({
       where: { id },
       select: {
@@ -130,11 +117,6 @@ export async function PATCH(request: Request, { params }: Params) {
       include: { user: { select: { email: true, name: true, customName: true } }, article: { select: { slug: true } } },
     });
 
-    /* ============ اعتماد تعليق معلق → +2 نقطة أثر لصاحبه ============
-       awardImpact معاملة ذرّية: قيد ImpactLog بنوع COMMENT_APPROVED
-       ومفتاح COMMENT:{id} الفريد — من حصل على نقطتيه لحظة الإرسال
-       (تدقيق AI منخفض المخاطر) يصله رفض المنح آمنًا (DUPLICATE)،
-       ومن فوّتهما (تعليق قصير أو مخاطرة أعلى) يستلمهما الآن عند الاعتماد. */
     const approved =
       body.status === "APPROVED" && before !== null && before.status !== "APPROVED" && before.userId !== null;
     let impact: { awarded: boolean; points: number; impactScore: number; rank: string } | null = null;
@@ -148,7 +130,6 @@ export async function PATCH(request: Request, { params }: Params) {
         reason: "نشر تعليق فكري معتمد",
       }).catch(() => null);
 
-      /* إشعار الاعتماد عبر المرسل المركزي الموحد — النص يعكس ما حدث فعلًا للنقاط */
       void dispatchNotification({
         userId: before.userId,
         type: "COMMENT_APPROVED",
@@ -156,13 +137,12 @@ export async function PATCH(request: Request, { params }: Params) {
         message: impact?.awarded
           ? `وصل ${before.parentId ? "ردّك" : "تعليقك"} إلى القراء بمقال «${before.article.title}» وأُضيفت +2 نقطة إلى رصيد أثرك.`
           : `وصل ${before.parentId ? "ردّك" : "تعليقك"} إلى القراء بمقال «${before.article.title}».`,
-        link: `/article/${before.article.slug}#comments`,
+        link: `/article/${before.article.slug}#comment-${id}`,
         pushTag: "comment-approved",
         metadata: { commentId: id, points: impact?.awarded ? impact.points : 0 },
-        channels: "ALL",
+        channels: "IN_APP_AND_PUSH",
       }).catch(() => {});
 
-      /* إذا كان ردًا على تعليق قارئ آخر: نُشعِر صاحب التعليق الأصلي فور اعتماد الرد */
       if (before.parentId) {
         const parent = await prisma.comment
           .findUnique({ where: { id: before.parentId }, select: { userId: true } })
@@ -175,14 +155,13 @@ export async function PATCH(request: Request, { params }: Params) {
             type: "COMMENT_REPLY",
             title: "رد جديد على تعليقك",
             message: `${replierName} ردّ على تعليقك في مقال «${before.article.title}»: ${snippet.slice(0, 100)}${snippet.length > 100 ? "…" : ""}`,
-            link: `/article/${before.article.slug}#comments`,
+            link: `/article/${before.article.slug}#comment-${id}`,
             pushTag: `comment-reply-${before.parentId}`,
-            channels: "ALL",
+            channels: "IN_APP_AND_PUSH",
           }).catch(() => {});
         }
       }
 
-      /* تحديث صفحة المقال فورًا — التعليق يظهر للقراء لحظة الاعتماد */
       await revalidatePublicPaths(
         articleRevalidatePaths({
           slug: before.article.slug,
@@ -243,7 +222,6 @@ export async function DELETE(request: Request, { params }: Params) {
   return NextResponse.json({ ok: true });
 }
 
-/** حظر صاحب التعليق نهائيًا */
 export async function POST(request: Request, { params }: Params) {
   const guard = await requireSession(request);
   if (isRejected(guard)) return guard;
@@ -264,7 +242,6 @@ export async function POST(request: Request, { params }: Params) {
       where: { id: comment.userId },
       data: { banned: true, banReason: body.banReason || "مخالفة أدب الحوار والقيم" },
     });
-    /* إخفاء كل تعليقاته السابقة غير المعتمدة */
     await prisma.comment.updateMany({
       where: { userId: comment.userId, status: "PENDING" },
       data: { status: "REJECTED" },
