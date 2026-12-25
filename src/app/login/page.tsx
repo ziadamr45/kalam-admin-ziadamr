@@ -16,7 +16,8 @@ export default function LoginPage() {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/";
+  const rawNext = searchParams.get("next") || "/";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
 
   const [step, setStep] = useState<"credentials" | "totp">("credentials");
   const [username, setUsername] = useState("");
@@ -88,21 +89,19 @@ function LoginForm() {
           setError(data.error || "الرمز غير صحيح");
           return;
         }
-        /* طمأنة صريحة لحظة النجاح قبل الانتقال — التحقق الداخلي (جلسة +
-           جهاز موثوق + سجل أمني) قد يأخذ ثوانٍ على خادم بارد، والصمت
-           عندها يبدو انسدادًا؛ هنا الرسالة أولًا ثم فتح اللوحة */
+        /* استخدام انتقال متصفح كامل (location.replace) بدل router.push+refresh
+           لضمان إرسال كوكي الجلسة الجديد فورًا وتجنب تعليق الكاش على صفحة الدخول */
         setSucceeded(true);
-        setTimeout(() => {
-          router.push(next);
-          router.refresh();
-        }, 700);
+        window.setTimeout(() => {
+          window.location.replace(next);
+        }, 350);
       } catch {
         setError("تعذر الاتصال بالخادم");
       } finally {
         setBusy(false);
       }
     },
-    [code, fingerprint, next, router],
+    [code, fingerprint, next],
   );
 
   return (
@@ -199,6 +198,12 @@ function LoginForm() {
                   <p className="mt-1 text-[11px] leading-5 text-steel-200">
                     تم فتح جلستك بأمان — جارٍ نقلتك إلى اللوحة..
                   </p>
+                  <a
+                    href={next}
+                    className="mt-2 inline-block text-[11px] font-bold text-copper-300 underline underline-offset-2 hover:text-copper-200"
+                  >
+                    فتح اللوحة مباشرة ←
+                  </a>
                 </div>
               ) : (
                 <button
