@@ -4379,11 +4379,11 @@ async function generateArticleCover(args: McpArgs, meta: McpRequestMeta) {
   const article =
     (await prisma.article.findUnique({
       where: { id },
-      select: { id: true, title: true, summary: true, content: true, slug: true, sectionId: true },
+      select: { id: true, title: true, summary: true, content: true, slug: true, sectionId: true, shortCode: true },
     })) ??
     (await prisma.article.findUnique({
       where: { slug: id },
-      select: { id: true, title: true, summary: true, content: true, slug: true, sectionId: true },
+      select: { id: true, title: true, summary: true, content: true, slug: true, sectionId: true, shortCode: true },
     }));
   if (!article) throw new McpToolError(`لا يوجد مقال بمعرف «${id}»`);
 
