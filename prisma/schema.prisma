@@ -40,6 +40,7 @@ model Article {
   id                  String        @id @default(cuid())
   title               String
   slug                String        @unique
+  shortCode           String?       @unique // رمز ASCII قصير للمسار /a/<code> — يولَّد آليًا من العنوان
   summary             String        @db.Text
   content             String        @db.Text
   contentWithTashkeel String        @db.Text

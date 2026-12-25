@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, isRejected, writeAudit, getClientIp } from "@/lib/guard";
 import { slugify } from "@/lib/slugify";
+import { uniqueShortCode } from "@/lib/short-code";
 import { readingSeconds } from "@/lib/readingTime";
 import { fixNunation } from "@/lib/nunation";
 
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
         /* تصحيح التنوين الإلزامي على الخادم — لا كلمة تُنشر بتنوين خاطئ */
         title: fixNunation(body.title.trim()),
         slug: finalSlug,
+        shortCode: await uniqueShortCode(body.title.trim()),
         summary: fixNunation(body.summary.trim()),
         content: fixNunation(body.content),
         contentWithTashkeel: fixNunation(body.contentWithTashkeel?.trim() || body.content),

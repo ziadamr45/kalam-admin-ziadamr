@@ -114,6 +114,19 @@ export const MCP_TOOLS: McpToolSchema[] = [
     },
   },
   {
+    name: "backfill_short_codes",
+    title: "[المقالات] ملء الأكواد القصيرة الناقصة",
+    annotations: {title: "[المقالات] ملء الأكواد القصيرة الناقصة", readOnlyHint: false, destructiveHint: false, idempotentHint: true},
+    description:
+      "يملأ العمود shortCode (رمز المسار القصير /a/<code>) لكل مقال لا يملك كودًا بعد: كود ASCII قصير مشتق من العنوان، فريد على مستوى الجدول ويزيد رقمًا عند التعارض. dryRun=true يعرض المقترحات فقط دون حفظ.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dryRun: { type: "boolean", description: "عرض الأكواد المقترحة فقط دون كتابة — افتراضي false" },
+      },
+    },
+  },
+  {
     name: "update_article",
     title: "[المقالات] تعديل مقال قائم",
     annotations: {title: "[المقالات] تعديل مقال قائم", readOnlyHint: false, destructiveHint: false},

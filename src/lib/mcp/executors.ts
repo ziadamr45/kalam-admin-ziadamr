@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { writeAudit, getClientIp, raiseAlert } from "@/lib/guard";
 import { slugify } from "@/lib/slugify";
+import { uniqueShortCode } from "@/lib/short-code";
 import { readingSeconds } from "@/lib/readingTime";
 import { fixNunation } from "@/lib/nunation";
 import {
@@ -220,6 +221,37 @@ async function getArticleDetails(args: McpArgs) {
   };
 }
 
+/** ملء الأكواد القصيرة الناقصة لكل المقالات دفعة واحدة (المسار /a/<code>) */
+async function backfillShortCodes(args: McpArgs, meta: McpRequestMeta) {
+  const dryRun = bool(args, "dryRun") === true;
+  const rows = await prisma.article.findMany({
+    where: { shortCode: null },
+    select: { id: true, title: true, slug: true, status: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const items: { id: string; title: string; status: string; shortCode: string }[] = [];
+  for (const row of rows) {
+    const code = await uniqueShortCode(row.title);
+    if (!dryRun) {
+      await prisma.article.update({ where: { id: row.id }, data: { shortCode: code } });
+    }
+    items.push({ id: row.id, title: row.title, status: row.status, shortCode: code });
+  }
+
+  if (!dryRun && items.length > 0) {
+    await writeAudit({
+      adminId: null,
+      action: "mcp.short_codes_backfilled",
+      entity: "Article",
+      meta: { count: items.length },
+      ip: meta.ip,
+    });
+  }
+
+  return { dryRun, missing: rows.length, filled: dryRun ? 0 : items.length, items };
+}
+
 async function createArticle(args: McpArgs, meta: McpRequestMeta) {
   const title = str(args, "title");
   const content = str(args, "content");
@@ -247,6 +279,9 @@ async function createArticle(args: McpArgs, meta: McpRequestMeta) {
     if (!str(args, "scheduledAt")) throw new McpToolError("حدد scheduledAt لموعد النشر");
   }
 
+  /* كود المسار القصير /a/<code> — يولَّد آليًا من العنوان، فريد على مستوى الجدول */
+  const shortCode = await uniqueShortCode(title);
+
   const created = await prisma.$transaction(async (tx) => {
     const baseSlug = slugify(str(args, "slug") || title);
     const exists = await tx.article.findUnique({ where: { slug: baseSlug }, select: { id: true } });
@@ -256,6 +291,7 @@ async function createArticle(args: McpArgs, meta: McpRequestMeta) {
       data: {
         title: fixNunation(title),
         slug: finalSlug,
+        shortCode,
         summary: fixNunation(summary),
         content: fixNunation(content),
         /* النسخة المشكولة: ما يمرّه عميل الـ MCP يُحفظ كما هو (بعد تونين النون)،
@@ -298,6 +334,8 @@ async function updateArticle(args: McpArgs, meta: McpRequestMeta) {
   const existing = await requireArticle(id);
 
   const data: Record<string, unknown> = {};
+  /* مقال قديم بلا كود قصير يستلم كودًا تلقائيًا عند أول تعديل */
+  if (!existing.shortCode) data.shortCode = await uniqueShortCode(existing.title);
   if (str(args, "title") !== undefined) data.title = fixNunation(str(args, "title")!);
   if (str(args, "summary") !== undefined) data.summary = fixNunation(str(args, "summary")!);
   if (str(args, "content") !== undefined) {
@@ -5046,6 +5084,8 @@ export async function executeMcpTool(
       return getArticleDetails(args);
     case "create_article":
       return createArticle(args, meta);
+    case "backfill_short_codes":
+      return backfillShortCodes(args, meta);
     case "update_article":
       return updateArticle(args, meta);
     case "delete_or_archive_article":
