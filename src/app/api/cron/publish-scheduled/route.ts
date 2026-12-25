@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         status: "SCHEDULED",
         scheduledAt: { lte: new Date() },
       },
-      select: { id: true, slug: true, sectionId: true },
+      select: { id: true, slug: true, sectionId: true, shortCode: true },
     });
 
     for (const article of due) {
