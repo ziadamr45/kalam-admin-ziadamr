@@ -391,7 +391,9 @@ async function finalizeAudioJob(job: AudioJob, chunks: ChunkRec[]): Promise<void
 
   /* الصوت حي لحظةً: كاش اللوحة + إعادة توليد صفحة المقال في المنصة العامة */
   revalidatePath(`/article/${article.slug}`);
-  await revalidatePublicPaths(articleRevalidatePaths({ slug: article.slug }));
+  await revalidatePublicPaths(
+    articleRevalidatePaths({ slug: article.slug, shortCode: article.shortCode ?? null }),
+  );
 
   await writeAudit({
     adminId: job.adminId ?? null,

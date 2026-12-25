@@ -53,11 +53,15 @@ export async function PATCH(request: Request, { params }: Params) {
 
       const comment = await prisma.comment.findUnique({
         where: { id },
-        select: { userId: true, article: { select: { slug: true, title: true } } },
+        select: { userId: true, article: { select: { slug: true, title: true, shortCode: true } } },
       });
       if (comment) {
         await revalidatePublicPaths(
-          articleRevalidatePaths({ slug: comment.article.slug, sectionSlug: null }),
+          articleRevalidatePaths({
+            slug: comment.article.slug,
+            sectionSlug: null,
+            shortCode: comment.article.shortCode ?? null,
+          }),
         ).catch(() => {});
       }
 
@@ -107,7 +111,9 @@ export async function PATCH(request: Request, { params }: Params) {
         parentId: true,
         content: true,
         articleId: true,
-        article: { select: { slug: true, title: true, section: { select: { slug: true } } } },
+        article: {
+          select: { slug: true, title: true, shortCode: true, section: { select: { slug: true } } },
+        },
       },
     });
 
@@ -166,6 +172,7 @@ export async function PATCH(request: Request, { params }: Params) {
         articleRevalidatePaths({
           slug: before.article.slug,
           sectionSlug: before.article.section?.slug ?? null,
+          shortCode: before.article.shortCode ?? null,
         }),
       ).catch(() => {});
     }

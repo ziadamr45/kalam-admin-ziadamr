@@ -175,7 +175,11 @@ export async function PATCH(request: Request, { params }: Params) {
         ? await prisma.section.findUnique({ where: { id: body.sectionId }, select: { slug: true } })
         : await prisma.section.findUnique({ where: { id: existing.sectionId ?? "" }, select: { slug: true } });
       await revalidatePublicPaths(
-        articleRevalidatePaths({ slug: article.slug, sectionSlug: section?.slug ?? null }),
+        articleRevalidatePaths({
+          slug: article.slug,
+          sectionSlug: section?.slug ?? null,
+          shortCode: article.shortCode ?? null,
+        }),
         article.slug,
       );
     }
